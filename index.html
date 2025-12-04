@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualización de Datos Meteorológicos - D3.js</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f6f8;
+            padding: 20px;
+            color: #2d3748;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .controls {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        button {
+            background: #4a5568;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #2d3748;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(45, 55, 72, 0.3);
+        }
+
+        .status {
+            margin-top: 15px;
+            padding: 10px;
+            background: #edf2f7;
+            color: #2b6cb0;
+            border-radius: 5px;
+            display: inline-block;
+            font-weight: 500;
+        }
+
+        .chart-container {
+            margin: 40px 0;
+            padding: 25px;
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .chart-title {
+            font-size: 1.5em;
+            color: #2d3748;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .chart {
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .chart svg {
+            display: block;
+            margin: 0 auto;
+            max-width: 1200px;
+            width: 100%;
+            height: auto;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            pointer-events: none;
+            font-size: 12px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #4a5568;
+            font-size: 1.2em;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 1200px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-legend {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+            font-size: 0.9em;
+            color: #666;
+            line-height: 1.5;
+            text-align: justify;
+        }
+
+        .chart-legend strong {
+            color: #2d3748;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Visualización de Datos Meteorológicos</h1>
+        <p class="subtitle">Demo interactiva con D3.js y API Open-Meteo</p>
+
+        <div class="controls">
+            <button id="fetchBtn">Cargar Datos</button>
+            <button id="updateBtn" disabled>Actualizar Gráficos</button>
+            <div class="status" id="status">Presiona "Cargar Datos" para comenzar</div>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            Cargando datos desde la API...
+        </div>
+
+        <div id="charts" style="display: none;">
+            <!-- Gráfico de Línea -->
+            <div class="chart-container">
+                <h2 class="chart-title">Temperatura por Hora (Line Chart)</h2>
+                <div id="lineChart" class="chart"></div>
+                <div id="lineChart-legend" class="chart-legend"></div>
+            </div>
+
+            <!-- Histograma -->
+            <div class="chart-container">
+                <h2 class="chart-title">Distribución de Temperaturas (Histogram)</h2>
+                <div id="histogram" class="chart"></div>
+                <div id="histogram-legend" class="chart-legend"></div>
+            </div>
+
+            <!-- Boxplot -->
+            <div class="chart-container">
+                <h2 class="chart-title">Temperatura por Día (Boxplot)</h2>
+                <div id="boxplot" class="chart"></div>
+                <div id="boxplot-legend" class="chart-legend"></div>
+            </div>
+
+            <!-- Heatmap -->
+            <div class="chart-container">
+                <h2 class="chart-title">Mapa de Calor - Temperatura por Hora y Día</h2>
+                <div id="heatmap" class="chart"></div>
+                <div id="heatmap-legend" class="chart-legend"></div>
+            </div>
+
+            <!-- KDE -->
+            <div class="chart-container">
+                <h2 class="chart-title">Estimación de Densidad Kernel (KDE)</h2>
+                <div id="kde" class="chart"></div>
+                <div id="kde-legend" class="chart-legend"></div>
+            </div>
+
+            <!-- Radar Chart -->
+            <div class="chart-container">
+                <h2 class="chart-title">Variables Meteorológicas por Día (Radar Chart)</h2>
+                <div id="radarChart" class="chart"></div>
+                <div id="radarChart-legend" class="chart-legend"></div>
+            </div>
+
+            <!-- Waterfall -->
+            <div class="chart-container">
+                <h2 class="chart-title">Cambio Acumulado de Temperatura (Waterfall)</h2>
+                <div id="waterfall" class="chart"></div>
+                <div id="waterfall-legend" class="chart-legend"></div>
+            </div>
+
+            <!-- Sankey -->
+            <div class="chart-container">
+                <h2 class="chart-title">Flujo Térmico (Sankey Diagram)</h2>
+                <div id="sankey" class="chart"></div>
+                <div id="sankey-legend" class="chart-legend"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <!-- Cargar scripts en orden: utilidades primero, luego gráficos, luego app -->
+    <script>
+        // Inicializar namespaces globales
+        window.Helpers = window.Helpers || {};
+        window.Scales = window.Scales || {};
+        window.Charts = window.Charts || {};
+    </script>
+    <script src="src/utils/helpers.js"></script>
+    <script src="src/utils/scales.js"></script>
+    <script src="src/charts/lineChart.js"></script>
+    <script src="src/charts/histogram.js"></script>
+    <script src="src/charts/boxplot.js"></script>
+    <script src="src/charts/heatmap.js"></script>
+    <script src="src/charts/kde.js"></script>
+    <script src="src/charts/radarChart.js"></script>
+    <script src="src/charts/waterfall.js"></script>
+    <script src="src/charts/sankey.js"></script>
+    <script src="src/app.js"></script>
+</body>
+
+</html>
